@@ -1,0 +1,1666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>cue — Project Hierarchy Visualizer</title>
+<style>
+  :root {
+    --fb-fg: #18181b;
+    --fb-muted: #71717a;
+    --fb-card: #ffffff;
+    --fb-secondary: #f4f4f5;
+    --fb-border: #e4e4e7;
+    --fb-primary: #2563eb;
+    --fb-primary-fg: #ffffff;
+    --fb-warning: #d97706;
+    --fb-chart-1: #2563eb;
+    --fb-chart-2: #16a34a;
+    --fb-chart-3: #d97706;
+    --fb-chart-4: #7c3aed;
+    --fb-chart-5: #0891b2;
+    --fb-chart-6: #64748b;
+    --fb-radius: 10px;
+    --fb-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    --fb-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    --v-fg: var(--foreground, var(--fb-fg));
+    --v-muted: var(--muted-foreground, var(--fb-muted));
+    --v-card: var(--card, var(--fb-card));
+    --v-secondary: var(--secondary, var(--fb-secondary));
+    --v-border: var(--border, var(--fb-border));
+    --v-primary: var(--primary, var(--fb-primary));
+    --v-primary-fg: var(--primary-foreground, var(--fb-primary-fg));
+    --v-warning: var(--warning, var(--fb-warning));
+    --v-radius: var(--radius, var(--fb-radius));
+    --v-sans: var(--font-sans, var(--fb-sans));
+    --v-mono: var(--font-mono, var(--fb-mono));
+
+    --cat-root: var(--primary, var(--fb-primary));
+    --cat-frontend: var(--chart-1, var(--fb-chart-1));
+    --cat-backend: var(--chart-2, var(--fb-chart-2));
+    --cat-assets: var(--chart-3, var(--fb-chart-3));
+    --cat-config: var(--chart-4, var(--fb-chart-4));
+    --cat-tools: var(--chart-5, var(--fb-chart-5));
+    --cat-other: var(--chart-6, var(--fb-chart-6));
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fb-fg: #f4f4f5;
+      --fb-muted: #a1a1aa;
+      --fb-card: #18181b;
+      --fb-secondary: #27272a;
+      --fb-border: #3f3f46;
+      --fb-primary: #60a5fa;
+      --fb-primary-fg: #09090b;
+      --fb-chart-1: #60a5fa;
+      --fb-chart-2: #4ade80;
+      --fb-chart-3: #fbbf24;
+      --fb-chart-4: #a78bfa;
+      --fb-chart-5: #22d3ee;
+      --fb-chart-6: #94a3b8;
+    }
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    color: var(--v-fg);
+    font-family: var(--v-sans);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    max-width: 1240px;
+    margin: 0 auto;
+  }
+
+  /* KPI Strip */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  @media (max-width: 600px) {
+    .kpi-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .kpi-card {
+    background: var(--v-card);
+    border: 1px solid var(--v-border);
+    border-radius: var(--v-radius);
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .kpi-label {
+    font-size: 11px;
+    color: var(--v-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-weight: 600;
+  }
+
+  .kpi-value {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--v-fg);
+  }
+
+  .kpi-sub {
+    font-size: 11px;
+    color: var(--v-muted);
+  }
+
+  /* Main Panel */
+  .panel {
+    background: var(--v-card);
+    border: 1px solid var(--v-border);
+    border-radius: var(--v-radius);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* Controls */
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .tabs {
+    display: inline-flex;
+    background: var(--v-secondary);
+    border-radius: calc(var(--v-radius) - 2px);
+    padding: 3px;
+    gap: 2px;
+  }
+
+  .tab-btn {
+    border: none;
+    background: transparent;
+    color: var(--v-muted);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: calc(var(--v-radius) - 4px);
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+
+  .tab-btn:hover {
+    color: var(--v-fg);
+  }
+
+  .tab-btn.active {
+    background: var(--v-card);
+    color: var(--v-fg);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+
+  .search-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 180px;
+    max-width: 260px;
+  }
+
+  .search-input {
+    width: 100%;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-family: inherit;
+    color: var(--v-fg);
+    background: var(--v-secondary);
+    border: 1px solid var(--v-border);
+    border-radius: calc(var(--v-radius) - 3px);
+    outline: none;
+  }
+
+  .search-input:focus {
+    border-color: var(--v-primary);
+  }
+
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--v-border);
+    background: transparent;
+    color: var(--v-muted);
+    font-size: 11px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+
+  .pill:hover {
+    color: var(--v-fg);
+    border-color: var(--v-muted);
+  }
+
+  .pill.active {
+    background: var(--v-secondary);
+    color: var(--v-fg);
+    border-color: var(--v-primary);
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+
+  .action-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .small-btn {
+    border: 1px solid var(--v-border);
+    background: var(--v-secondary);
+    color: var(--v-fg);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: calc(var(--v-radius) - 4px);
+    cursor: pointer;
+  }
+
+  .small-btn:hover {
+    border-color: var(--v-primary);
+  }
+
+  /* Category Distribution Bar */
+  .dist-bar {
+    display: flex;
+    height: 8px;
+    width: 100%;
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--v-secondary);
+    gap: 1px;
+  }
+
+  .dist-seg {
+    height: 100%;
+    transition: opacity 0.15s ease;
+    cursor: pointer;
+  }
+
+  .dist-seg:hover {
+    opacity: 0.8;
+  }
+
+  /* Tree SVG Viewport */
+  .stage-box {
+    position: relative;
+    border: 1px solid var(--v-border);
+    border-radius: calc(var(--v-radius) - 2px);
+    background: var(--v-secondary);
+    overflow: auto;
+    height: 410px;
+  }
+
+  .tree-svg {
+    display: block;
+    user-select: none;
+  }
+
+  .tree-link {
+    fill: none;
+    stroke: var(--v-border);
+    stroke-width: 1.5;
+  }
+
+  .tree-node {
+    cursor: pointer;
+  }
+
+  .tree-node-bg {
+    fill: var(--v-card);
+    stroke: var(--v-border);
+    stroke-width: 1.1;
+    transition: stroke 0.12s ease;
+  }
+
+  .tree-node:hover .tree-node-bg {
+    stroke: var(--v-primary);
+  }
+
+  .tree-node.selected .tree-node-bg {
+    stroke: var(--v-primary);
+    stroke-width: 2;
+  }
+
+  .tree-node.related-out .tree-node-bg {
+    stroke: var(--cat-backend);
+    stroke-width: 1.8;
+    stroke-dasharray: 3 2;
+  }
+
+  .tree-node.related-in .tree-node-bg {
+    stroke: var(--cat-assets);
+    stroke-width: 1.8;
+    stroke-dasharray: 3 2;
+  }
+
+  .tree-node.dimmed {
+    opacity: 0.28;
+  }
+
+  .tree-label {
+    fill: var(--v-fg);
+    font-family: var(--v-mono);
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  .tree-node.is-dir .tree-label {
+    font-family: var(--v-sans);
+    font-weight: 600;
+    font-size: 11.5px;
+  }
+
+  .tree-meta {
+    fill: var(--v-muted);
+    font-family: var(--v-sans);
+    font-size: 10px;
+  }
+
+  /* Treemap */
+  .treemap-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .breadcrumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--v-mono);
+    font-size: 12px;
+  }
+
+  .crumb-btn {
+    border: none;
+    background: var(--v-secondary);
+    color: var(--v-fg);
+    padding: 2px 7px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+
+  .crumb-btn:hover {
+    color: var(--v-primary);
+  }
+
+  .crumb-sep {
+    color: var(--v-muted);
+  }
+
+  .treemap-stage {
+    position: relative;
+    width: 100%;
+    height: 360px;
+    border: 1px solid var(--v-border);
+    border-radius: calc(var(--v-radius) - 2px);
+    background: var(--v-secondary);
+    overflow: hidden;
+  }
+
+  .tm-tile {
+    position: absolute;
+    border: 1px solid var(--v-card);
+    border-radius: 5px;
+    padding: 5px 7px;
+    overflow: hidden;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: filter 0.12s ease, transform 0.1s ease;
+  }
+
+  .tm-tile:hover {
+    filter: brightness(1.08);
+    z-index: 2;
+  }
+
+  .tm-tile.selected {
+    outline: 2px solid var(--v-fg);
+    outline-offset: -2px;
+    z-index: 3;
+  }
+
+  .tm-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: #ffffff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tm-sub {
+    font-size: 10px;
+    color: rgba(255, 255, 255, 0.88);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Architecture & Explorer View */
+  .arch-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  @media (max-width: 660px) {
+    .arch-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .explorer-box {
+    border: 1px solid var(--v-border);
+    border-radius: calc(var(--v-radius) - 2px);
+    padding: 8px;
+    height: 390px;
+    overflow: auto;
+    background: var(--v-secondary);
+  }
+
+  .exp-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 12px;
+  }
+
+  .exp-row:hover {
+    background: var(--v-card);
+  }
+
+  .exp-row.selected {
+    background: var(--v-card);
+    outline: 1px solid var(--v-primary);
+  }
+
+  .exp-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--v-mono);
+    font-size: 11.5px;
+  }
+
+  .exp-dir .exp-name {
+    font-family: var(--v-sans);
+    font-weight: 600;
+  }
+
+  .exp-badge {
+    font-size: 10px;
+    color: var(--v-muted);
+    font-family: var(--v-mono);
+    flex-shrink: 0;
+  }
+
+  .arch-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: 390px;
+    overflow: auto;
+  }
+
+  .mini-card {
+    border: 1px solid var(--v-border);
+    border-radius: calc(var(--v-radius) - 2px);
+    padding: 10px 12px;
+    background: var(--v-secondary);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .mini-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--v-muted);
+  }
+
+  .route-row, .hub-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11.5px;
+    padding: 3px 4px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+
+  .route-row:hover, .hub-row:hover {
+    background: var(--v-card);
+  }
+
+  .method-tag {
+    font-family: var(--v-mono);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--v-card);
+    border: 1px solid var(--v-border);
+  }
+
+  .mono {
+    font-family: var(--v-mono);
+  }
+
+  .hub-bar-wrap {
+    flex: 0 0 60px;
+    height: 6px;
+    background: var(--v-card);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .hub-bar {
+    height: 100%;
+    border-radius: 999px;
+  }
+
+  /* Inspector Panel */
+  .inspector {
+    background: var(--v-card);
+    border: 1px solid var(--v-border);
+    border-radius: var(--v-radius);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .inspector-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .inspector-path {
+    font-family: var(--v-mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--v-fg);
+    word-break: break-all;
+  }
+
+  .inspector-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 11.5px;
+    color: var(--v-muted);
+  }
+
+  .stat-pill {
+    background: var(--v-secondary);
+    border: 1px solid var(--v-border);
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-weight: 500;
+    color: var(--v-fg);
+  }
+
+  .dep-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  @media (max-width: 560px) {
+    .dep-columns {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .dep-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .dep-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--v-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .chip-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-family: var(--v-mono);
+    font-size: 11px;
+    background: var(--v-secondary);
+    border: 1px solid var(--v-border);
+    color: var(--v-fg);
+  }
+
+  .chip.clickable {
+    cursor: pointer;
+  }
+
+  .chip.clickable:hover {
+    border-color: var(--v-primary);
+    color: var(--v-primary);
+  }
+
+  .chip.warn {
+    border-color: var(--v-warning);
+    color: var(--v-warning);
+  }
+
+  .empty-note {
+    font-size: 11.5px;
+    color: var(--v-muted);
+    font-style: italic;
+  }
+
+  .hidden {
+    display: none !important;
+  }
+
+  .hint-footer {
+    font-size: 11px;
+    color: var(--v-muted);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="kpi-grid" id="kpiGrid"></div>
+
+  <div class="panel">
+    <div class="toolbar">
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" data-view="tree" role="tab" aria-selected="true">Hierarchy Tree</button>
+        <button class="tab-btn" data-view="treemap" role="tab" aria-selected="false">Treemap</button>
+        <button class="tab-btn" data-view="arch" role="tab" aria-selected="false">Explorer &amp; Architecture</button>
+      </div>
+      <div class="search-wrap">
+        <input id="searchInput" class="search-input" type="search" placeholder="Filter files, folders, exports..." />
+      </div>
+    </div>
+
+    <div class="filter-bar">
+      <div class="pills" id="categoryPills"></div>
+      <div class="action-group" id="treeActions">
+        <button class="small-btn" id="btnExpandAll" type="button">Expand all</button>
+        <button class="small-btn" id="btnCollapseDirs" type="button">Reset view</button>
+        <button class="small-btn" id="btnZoomOut" type="button" title="Zoom out">−</button>
+        <button class="small-btn" id="btnZoomReset" type="button" title="Reset zoom">100%</button>
+        <button class="small-btn" id="btnZoomIn" type="button" title="Zoom in">+</button>
+      </div>
+      <div class="action-group hidden" id="treemapActions">
+        <button class="small-btn active-metric" data-metric="codeLines" type="button">Code LOC</button>
+        <button class="small-btn" data-metric="size" type="button">Disk Size</button>
+        <button class="small-btn" data-metric="fileCount" type="button">Files</button>
+      </div>
+    </div>
+
+    <div class="dist-bar" id="distBar" title="File breakdown by project layer"></div>
+
+    <!-- View 1: SVG Hierarchy Tree -->
+    <div id="viewTree">
+      <div class="stage-box" id="treeStage">
+        <svg id="treeSvg" class="tree-svg"></svg>
+      </div>
+    </div>
+
+    <!-- View 2: Treemap -->
+    <div id="viewTreemap" class="hidden">
+      <div class="treemap-header">
+        <div class="breadcrumbs" id="treemapCrumbs"></div>
+        <span class="kpi-sub" id="treemapHint">Click a directory to drill down, or a file to inspect</span>
+      </div>
+      <div class="treemap-stage" id="treemapStage"></div>
+    </div>
+
+    <!-- View 3: Explorer & Architecture -->
+    <div id="viewArch" class="hidden">
+      <div class="arch-grid">
+        <div class="explorer-box" id="explorerBox"></div>
+        <div class="arch-cards" id="archCards"></div>
+      </div>
+    </div>
+
+    <div class="hint-footer">
+      <span id="statusLine"></span>
+      <span>Click any folder to toggle or file to inspect dependencies</span>
+    </div>
+  </div>
+
+  <div class="inspector" id="inspector"></div>
+</div>
+
+<script id="hierarchy-data" type="application/json">{"projectName":"cue","generatedAt":"2026-12-13T21:16:31.866Z","summary":{"totalFiles":85,"totalDirs":14,"totalSize":2467581,"totalLines":18054,"codeLines":4651,"totalInternalEdges":100,"unresolvedCount":1,"byCategory":[{"category":"frontend","files":29,"codeLines":1770,"size":407389},{"category":"assets","files":28,"codeLines":17,"size":1641324},{"category":"backend","files":16,"codeLines":343,"size":33632},{"category":"config","files":6,"codeLines":0,"size":310470},{"category":"tools","files":5,"codeLines":2521,"size":74761},{"category":"other","files":1,"codeLines":0,"size":5}],"byExtension":[{"ext":".jsx","files":23,"codeLines":1753,"size":44242},{"ext":".png","files":22,"codeLines":0,"size":335797},{"ext":".js","files":17,"codeLines":2898,"size":81613},{"ext":".json","files":10,"codeLines":0,"size":549981},{"ext":"(none)","files":4,"codeLines":0,"size":818},{"ext":".otf","files":4,"codeLines":0,"size":1305148},{"ext":".md","files":2,"codeLines":0,"size":1766},{"ext":".yaml","files":1,"codeLines":0,"size":18},{"ext":".txt","files":1,"codeLines":0,"size":5},{"ext":".lock","files":1,"codeLines":0,"size":148193}],"topHubs":[{"path":"frontend/components/BaseComponents.jsx","category":"frontend","importedByCount":11,"importsCount":0},{"path":"frontend/components/BottomButton.jsx","category":"frontend","importedByCount":8,"importsCount":0},{"path":"frontend/assets/Colors.jsx","category":"assets","importedByCount":7,"importsCount":0},{"path":"frontend/components/CarouselCard.jsx","category":"frontend","importedByCount":6,"importsCount":9},{"path":"frontend/components/Carousel.jsx","category":"frontend","importedByCount":4,"importsCount":2},{"path":"backend/database/index.js","category":"backend","importedByCount":3,"importsCount":2},{"path":"frontend/components/StoreInfo.jsx","category":"frontend","importedByCount":3,"importsCount":6},{"path":"backend/env.js","category":"backend","importedByCount":2,"importsCount":0},{"path":"backend/main/index.js","category":"backend","importedByCount":2,"importsCount":2},{"path":"frontend/assets/fonts/Fonts.jsx","category":"assets","importedByCount":2,"importsCount":2}],"routes":[{"method":"GET","path":"/","file":"backend/index.js"},{"method":"GET","path":"/closestStores","file":"backend/index.js"},{"method":"POST","path":"/joinWaitlist","file":"backend/index.js"},{"method":"POST","path":"/leaveWaitlist","file":"backend/index.js"},{"method":"POST","path":"/rateStore","file":"backend/index.js"},{"method":"GET","path":"/login","file":"backend/index.js"},{"method":"POST","path":"/register","file":"backend/index.js"}],"screens":[{"name":"Map","component":"MapScreen","file":"frontend/components/Navigation.jsx"},{"name":"Confirmation","component":"ConfirmationScreen","file":"frontend/components/Navigation.jsx"},{"name":"Countdown","component":"Countdown","file":"frontend/components/Navigation.jsx"},{"name":"Donation","component":"DonationScreen","file":"frontend/components/Navigation.jsx"},{"name":"Rating","component":"RatingScreen","file":"frontend/components/Navigation.jsx"}],"apiCalls":[{"method":"GET","url":"https://hacknow-bp.uc.r.appspot.com/login","file":"frontend/components/BottomCardContainer.jsx"},{"method":"GET","url":"https://hacknow-bp.uc.r.appspot.com/closestStores","file":"frontend/screens/Maps.jsx"}],"unresolvedImports":[{"file":"frontend/screens/HomeMap.jsx","specifier":"@components/Map"}]},"aliases":[{"baseDir":"frontend","aliases":{"@screens":"./screens","@utils":"./utils","@assets":"./assets","@components":"./components"}}],"edges":[{"source":"backend/controllers/index.js","target":"backend/controllers/test.js","specifier":"./test"},{"source":"backend/controllers/index.js","target":"backend/controllers/stores.js","specifier":"./stores"},{"source":"backend/controllers/index.js","target":"backend/controllers/login.js","specifier":"./login"},{"source":"backend/controllers/login.js","target":"backend/main/index.js","specifier":"../main"},{"source":"backend/controllers/stores.js","target":"backend/main/index.js","specifier":"../main"},{"source":"backend/controllers/stores.js","target":"backend/database/index.js","specifier":"../database/index"},{"source":"backend/database/index.js","target":"backend/database/schema.js","specifier":"./schema.js"},{"source":"backend/database/index.js","target":"backend/env.js","specifier":"../env"},{"source":"backend/main/index.js","target":"backend/main/stores.js","specifier":"./stores"},{"source":"backend/main/index.js","target":"backend/main/login.js","specifier":"./login"},{"source":"backend/main/login.js","target":"backend/database/index.js","specifier":"../database/index"},{"source":"backend/main/stores.js","target":"backend/env.js","specifier":"../env"},{"source":"backend/main/stores.js","target":"backend/database/index.js","specifier":"../database/index"},{"source":"backend/index.js","target":"backend/controllers/index.js","specifier":"./controllers/index"},{"source":"frontend/assets/fonts/Fonts.jsx","target":"frontend/assets/fonts/SF-Pro-Display-Bold.otf","specifier":"./SF-Pro-Display-Bold.otf"},{"source":"frontend/assets/fonts/Fonts.jsx","target":"frontend/assets/fonts/SF-Pro-Display-Regular.otf","specifier":"./SF-Pro-Display-Regular.otf"},{"source":"frontend/components/BottomCardContainer.jsx","target":"frontend/components/CarouselCard.jsx","specifier":"@components/CarouselCard"},{"source":"frontend/components/BottomCardContainer.jsx","target":"frontend/components/Carousel.jsx","specifier":"@components/Carousel"},{"source":"frontend/components/BottomCardContainer.jsx","target":"frontend/components/StoreInfo.jsx","specifier":"@components/StoreInfo"},{"source":"frontend/components/BottomCardContainer.jsx","target":"frontend/components/BottomButton.jsx","specifier":"@components/BottomButton"},{"source":"frontend/components/BottomCardContainer.jsx","target":"frontend/components/BaseComponents.jsx","specifier":"@components/BaseComponents"},{"source":"frontend/components/Carousel.jsx","target":"frontend/assets/Colors.jsx","specifier":"@assets/Colors"},{"source":"frontend/components/Carousel.jsx","target":"frontend/components/CarouselCard.jsx","specifier":"./CarouselCard"},{"source":"frontend/components/CarouselCard.jsx","target":"frontend/assets/Colors.jsx","specifier":"@assets/Colors"},{"source":"frontend/components/CarouselCard.jsx","target":"frontend/components/BaseComponents.jsx","specifier":"@components/BaseComponents"},{"source":"frontend/components/CarouselCard.jsx","target":"frontend/assets/images/small-business.png","specifier":"@assets/images/small-business.png"},{"source":"frontend/components/CarouselCard.jsx","target":"frontend/assets/images/social-distance.png","specifier":"@assets/images/social-distance.png"},{"source":"frontend/components/CarouselCard.jsx","target":"frontend/assets/images/neighbors.png","specifier":"@assets/images/neighbors.png"},{"source":"frontend/components/CarouselCard.jsx","target":"frontend/assets/images/list.png","specifier":"@assets/images/list.png"},{"source":"frontend/components/CarouselCard.jsx","target":"frontend/assets/images/mask.png","specifier":"@assets/images/mask.png"},{"source":"frontend/components/CarouselCard.jsx","target":"frontend/assets/images/berkeley-bowl.png","specifier":"@assets/images/berkeley-bowl.png"},{"source":"frontend/components/CarouselCard.jsx","target":"frontend/assets/images/wholefoods.png","specifier":"@assets/images/wholefoods.png"},{"source":"frontend/components/CheckInCard.jsx","target":"frontend/components/BottomButton.jsx","specifier":"@components/BottomButton"},{"source":"frontend/components/CheckInCard.jsx","target":"frontend/components/BaseComponents.jsx","specifier":"@components/BaseComponents"},{"source":"frontend/components/CheckInCard.jsx","target":"frontend/assets/images/celebrate.png","specifier":"@assets/images/celebrate.png"},{"source":"frontend/components/ClosertoStoreCard.jsx","target":"frontend/components/BottomButton.jsx","specifier":"@components/BottomButton"},{"source":"frontend/components/ClosertoStoreCard.jsx","target":"frontend/components/BaseComponents.jsx","specifier":"@components/BaseComponents"},{"source":"frontend/components/ClosertoStoreCard.jsx","target":"frontend/assets/images/destination.png","specifier":"@assets/images/destination.png"},{"source":"frontend/components/LeaveWaitlistCard.jsx","target":"frontend/components/BottomButton.jsx","specifier":"@components/BottomButton"},{"source":"frontend/components/LeaveWaitlistCard.jsx","target":"frontend/components/BaseComponents.jsx","specifier":"@components/BaseComponents"},{"source":"frontend/components/LeaveWaitlistCard.jsx","target":"frontend/assets/images/time.png","specifier":"@assets/images/time.png"},{"source":"frontend/components/LongBottomCardContainer.jsx","target":"frontend/components/CarouselCard.jsx","specifier":"@components/CarouselCard"},{"source":"frontend/components/LongBottomCardContainer.jsx","target":"frontend/components/Carousel.jsx","specifier":"@components/Carousel"},{"source":"frontend/components/LongBottomCardContainer.jsx","target":"frontend/components/StoreInfo.jsx","specifier":"@components/StoreInfo"},{"source":"frontend/components/LongBottomCardContainer.jsx","target":"frontend/components/BottomButton.jsx","specifier":"@components/BottomButton"},{"source":"frontend/components/LongBottomCardContainer.jsx","target":"frontend/components/BaseComponents.jsx","specifier":"@components/BaseComponents"},{"source":"frontend/components/Navigation.jsx","target":"frontend/screens/Maps.jsx","specifier":"../screens/Maps"},{"source":"frontend/components/Navigation.jsx","target":"frontend/screens/Confirmation.jsx","specifier":"../screens/Confirmation"},{"source":"frontend/components/Navigation.jsx","target":"frontend/screens/Countdown.jsx","specifier":"../screens/Countdown"},{"source":"frontend/components/Navigation.jsx","target":"frontend/screens/DonationScreen.jsx","specifier":"../screens/DonationScreen"},{"source":"frontend/components/Navigation.jsx","target":"frontend/screens/RatingScreen.jsx","specifier":"../screens/RatingScreen"},{"source":"frontend/components/StoreInfo.jsx","target":"frontend/assets/Colors.jsx","specifier":"../assets/Colors"},{"source":"frontend/components/StoreInfo.jsx","target":"frontend/components/BaseComponents.jsx","specifier":"./BaseComponents"},{"source":"frontend/components/StoreInfo.jsx","target":"frontend/assets/images/starFilled.png","specifier":"@assets/images/starFilled.png"},{"source":"frontend/components/StoreInfo.jsx","target":"frontend/assets/images/starEmpty.png","specifier":"@assets/images/starEmpty.png"},{"source":"frontend/components/StoreInfo.jsx","target":"frontend/assets/images/starHalf.png","specifier":"@assets/images/starHalf.png"},{"source":"frontend/components/StoreInfo.jsx","target":"frontend/assets/images/heatlh-rating.png","specifier":"../assets/images/heatlh-rating.png"},{"source":"frontend/components/StoreMarker.jsx","target":"frontend/assets/Colors.jsx","specifier":"../assets/Colors"},{"source":"frontend/components/StoreMarker.jsx","target":"frontend/assets/images/focus.png","specifier":"../assets/images/focus.png"},{"source":"frontend/components/StoreMarker.jsx","target":"frontend/assets/images/unfocus.png","specifier":"../assets/images/unfocus.png"},{"source":"frontend/components/WaitlistCard.jsx","target":"frontend/components/CarouselCard.jsx","specifier":"@components/CarouselCard"},{"source":"frontend/components/WaitlistCard.jsx","target":"frontend/components/Carousel.jsx","specifier":"@components/Carousel"},{"source":"frontend/components/WaitlistCard.jsx","target":"frontend/components/StoreInfo.jsx","specifier":"@components/StoreInfo"},{"source":"frontend/components/WaitlistCard.jsx","target":"frontend/components/BottomButton.jsx","specifier":"@components/BottomButton"},{"source":"frontend/components/WaitlistCard.jsx","target":"frontend/components/BaseComponents.jsx","specifier":"@components/BaseComponents"},{"source":"frontend/components/WaitlistCard.jsx","target":"frontend/assets/images/time.png","specifier":"../assets/images/time.png"},{"source":"frontend/components/WaitlistCard.jsx","target":"frontend/assets/images/destination.png","specifier":"../assets/images/destination.png"},{"source":"frontend/components/WaitlistCard.jsx","target":"frontend/assets/images/celebrate.png","specifier":"../assets/images/celebrate.png"},{"source":"frontend/screens/Confirmation.jsx","target":"frontend/components/CarouselCard.jsx","specifier":"../components/CarouselCard"},{"source":"frontend/screens/Countdown.jsx","target":"frontend/components/LongBottomCardContainer.jsx","specifier":"@components/LongBottomCardContainer"},{"source":"frontend/screens/Countdown.jsx","target":"frontend/components/BaseComponents.jsx","specifier":"../components/BaseComponents"},{"source":"frontend/screens/Countdown.jsx","target":"frontend/assets/Colors.jsx","specifier":"../assets/Colors"},{"source":"frontend/screens/Countdown.jsx","target":"frontend/components/Timer.jsx","specifier":"../components/Timer"},{"source":"frontend/screens/DonationScreen.jsx","target":"frontend/components/BaseComponents.jsx","specifier":"../components/BaseComponents"},{"source":"frontend/screens/DonationScreen.jsx","target":"frontend/assets/Colors.jsx","specifier":"../assets/Colors"},{"source":"frontend/screens/DonationScreen.jsx","target":"frontend/components/BottomButton.jsx","specifier":"../components/BottomButton"},{"source":"frontend/screens/DonationScreen.jsx","target":"frontend/assets/images/feedingamerica.png","specifier":"../assets/images/feedingamerica.png"},{"source":"frontend/screens/DonationScreen.jsx","target":"frontend/assets/images/scenery.png","specifier":"../assets/images/scenery.png"},{"source":"frontend/screens/HomeMap.jsx","target":"frontend/components/Carousel.jsx","specifier":"@components/Carousel"},{"source":"frontend/screens/HomeMap.jsx","target":"frontend/components/CarouselCard.jsx","specifier":"@components/CarouselCard"},{"source":"frontend/screens/HomeMap.jsx","target":"frontend/assets/fonts/Fonts.jsx","specifier":"../assets/fonts/Fonts"},{"source":"frontend/screens/Maps.jsx","target":"frontend/components/StoreMarker.jsx","specifier":"@components/StoreMarker"},{"source":"frontend/screens/Maps.jsx","target":"frontend/components/BottomCardContainer.jsx","specifier":"@components/BottomCardContainer"},{"source":"frontend/screens/Maps.jsx","target":"frontend/utils/location.js","specifier":"@utils/location"},{"source":"frontend/screens/Maps.jsx","target":"frontend/components/WaitlistCard.jsx","specifier":"@components/WaitlistCard"},{"source":"frontend/screens/RatingScreen.jsx","target":"frontend/components/BaseComponents.jsx","specifier":"../components/BaseComponents"},{"source":"frontend/screens/RatingScreen.jsx","target":"frontend/assets/Colors.jsx","specifier":"../assets/Colors"},{"source":"frontend/screens/RatingScreen.jsx","target":"frontend/components/BottomButton.jsx","specifier":"../components/BottomButton"},{"source":"frontend/screens/RatingScreen.jsx","target":"frontend/assets/images/ratingStar.png","specifier":"@assets/images/ratingStar.png"},{"source":"frontend/screens/RatingScreen.jsx","target":"frontend/assets/images/starOutline.png","specifier":"@assets/images/starOutline.png"},{"source":"frontend/screens/RatingScreen.jsx","target":"frontend/assets/images/starHalf.png","specifier":"@assets/images/starHalf.png"},{"source":"frontend/screens/RatingScreen.jsx","target":"frontend/assets/images/scenery.png","specifier":"../assets/images/scenery.png"},{"source":"frontend/App.jsx","target":"frontend/assets/fonts/Fonts.jsx","specifier":"./assets/fonts/Fonts"},{"source":"frontend/App.jsx","target":"frontend/components/Navigation.jsx","specifier":"./components/Navigation"},{"source":"frontend/App.jsx","target":"frontend/components/WaitlistCard.jsx","specifier":"./components/WaitlistCard"},{"source":"tools/project-hierarchy/analyze.test.js","target":"tools/project-hierarchy/analyze.js","specifier":"./analyze"},{"source":"tools/project-hierarchy/analyze.test.js","target":"tools/project-hierarchy/renderHtml.js","specifier":"./renderHtml"},{"source":"tools/project-hierarchy/analyze.test.js","target":"tools/project-hierarchy/generate.js","specifier":"./generate"},{"source":"tools/project-hierarchy/generate.js","target":"tools/project-hierarchy/analyze.js","specifier":"./analyze"},{"source":"tools/project-hierarchy/generate.js","target":"tools/project-hierarchy/renderHtml.js","specifier":"./renderHtml"}],"tree":{"id":".","name":"cue","path":".","type":"directory","depth":0,"category":"root","size":2467581,"lines":18054,"codeLines":4651,"fileCount":85,"dirCount":14,"children":[{"id":"backend","name":"backend","path":"backend","type":"directory","depth":1,"category":"backend","size":33632,"lines":1024,"codeLines":343,"fileCount":16,"dirCount":3,"children":[{"id":"backend/controllers","name":"controllers","path":"backend/controllers","type":"directory","depth":2,"category":"backend","size":1999,"lines":92,"codeLines":92,"fileCount":4,"dirCount":0,"children":[{"id":"backend/controllers/index.js","name":"index.js","path":"backend/controllers/index.js","type":"file","depth":3,"ext":".js","category":"backend","isLockfile":false,"size":212,"lines":10,"codeLines":10,"exports":["testController","storesController","loginController"],"imports":["backend/controllers/test.js","backend/controllers/stores.js","backend/controllers/login.js"],"externalImports":[],"unresolvedImports":[],"importedBy":["backend/index.js"],"routes":[],"screens":[],"apiCalls":[]},{"id":"backend/controllers/login.js","name":"login.js","path":"backend/controllers/login.js","type":"file","depth":3,"ext":".js","category":"backend","isLockfile":false,"size":425,"lines":24,"codeLines":24,"exports":["login","register"],"imports":["backend/main/index.js"],"externalImports":[],"unresolvedImports":[],"importedBy":["backend/controllers/index.js"],"routes":[],"screens":[],"apiCalls":[]},{"id":"backend/controllers/stores.js","name":"stores.js","path":"backend/controllers/stores.js","type":"file","depth":3,"ext":".js","category":"backend","isLockfile":false,"size":1270,"lines":50,"codeLines":50,"exports":["closestStores","joinWaitlist","leaveWaitlist","rateStore"],"imports":["backend/main/index.js","backend/database/index.js"],"externalImports":[],"unresolvedImports":[],"importedBy":["backend/controllers/index.js"],"routes":[],"screens":[],"apiCalls":[]},{"id":"backend/controllers/test.js","name":"test.js","path":"backend/controllers/test.js","type":"file","depth":3,"ext":".js","category":"backend","isLockfile":false,"size":92,"lines":8,"codeLines":8,"exports":["getTest"],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":["backend/controllers/index.js"],"routes":[],"screens":[],"apiCalls":[]}]},{"id":"backend/database","name":"database","path":"backend/database","type":"directory","depth":2,"category":"backend","size":2603,"lines":114,"codeLines":114,"fileCount":2,"dirCount":0,"children":[{"id":"backend/database/index.js","name":"index.js","path":"backend/database/index.js","type":"file","depth":3,"ext":".js","category":"backend","isLockfile":false,"size":2166,"lines":84,"codeLines":84,"exports":["createUser","getUser","addStore","getStore","leaveWaitlist","rateStore","joinWaitlist"],"imports":["backend/database/schema.js","backend/env.js"],"externalImports":["mongoose","lodash"],"unresolvedImports":[],"importedBy":["backend/controllers/stores.js","backend/main/login.js","backend/main/stores.js"],"routes":[],"screens":[],"apiCalls":[]},{"id":"backend/database/schema.js","name":"schema.js","path":"backend/database/schema.js","type":"file","depth":3,"ext":".js","category":"backend","isLockfile":false,"size":437,"lines":30,"codeLines":30,"exports":["User","Store"],"imports":[],"externalImports":["mongoose"],"unresolvedImports":[],"importedBy":["backend/database/index.js"],"routes":[],"screens":[],"apiCalls":[]}]},{"id":"backend/main","name":"main","path":"backend/main","type":"directory","depth":2,"category":"backend","size":1754,"lines":78,"codeLines":78,"fileCount":3,"dirCount":0,"children":[{"id":"backend/main/index.js","name":"index.js","path":"backend/main/index.js","type":"file","depth":3,"ext":".js","category":"backend","isLockfile":false,"size":112,"lines":8,"codeLines":8,"exports":["stores","login"],"imports":["backend/main/stores.js","backend/main/login.js"],"externalImports":[],"unresolvedImports":[],"importedBy":["backend/controllers/login.js","backend/controllers/stores.js"],"routes":[],"screens":[],"apiCalls":[]},{"id":"backend/main/login.js","name":"login.js","path":"backend/main/login.js","type":"file","depth":3,"ext":".js","category":"backend","isLockfile":false,"size":217,"lines":15,"codeLines":15,"exports":["getUser","register"],"imports":["backend/database/index.js"],"externalImports":[],"unresolvedImports":[],"importedBy":["backend/main/index.js"],"routes":[],"screens":[],"apiCalls":[]},{"id":"backend/main/stores.js","name":"stores.js","path":"backend/main/stores.js","type":"file","depth":3,"ext":".js","category":"backend","isLockfile":false,"size":1425,"lines":55,"codeLines":55,"exports":["getClosestStores","joinWaitlist","leaveWaitlist","rateStore"],"imports":["backend/env.js","backend/database/index.js"],"externalImports":["yelp-fusion"],"unresolvedImports":[],"importedBy":["backend/main/index.js"],"routes":[],"screens":[],"apiCalls":[]}]},{"id":"backend/.gcloudignore","name":".gcloudignore","path":"backend/.gcloudignore","type":"file","depth":2,"ext":"(none)","category":"backend","isLockfile":false,"size":537,"lines":17,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]},{"id":"backend/app.yaml","name":"app.yaml","path":"backend/app.yaml","type":"file","depth":2,"ext":".yaml","category":"backend","isLockfile":false,"size":18,"lines":2,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]},{"id":"backend/env.js","name":"env.js","path":"backend/env.js","type":"file","depth":2,"ext":".js","category":"backend","isLockfile":false,"size":257,"lines":11,"codeLines":11,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":["backend/database/index.js","backend/main/stores.js"],"routes":[],"screens":[],"apiCalls":[]},{"id":"backend/index.js","name":"index.js","path":"backend/index.js","type":"file","depth":2,"ext":".js","category":"backend","isLockfile":false,"size":1135,"lines":48,"codeLines":48,"exports":[],"imports":["backend/controllers/index.js"],"externalImports":["express"],"unresolvedImports":[],"importedBy":[],"routes":[{"method":"GET","path":"/"},{"method":"GET","path":"/closestStores"},{"method":"POST","path":"/joinWaitlist"},{"method":"POST","path":"/leaveWaitlist"},{"method":"POST","path":"/rateStore"},{"method":"GET","path":"/login"},{"method":"POST","path":"/register"}],"screens":[],"apiCalls":[]},{"id":"backend/package-lock.json","name":"package-lock.json","path":"backend/package-lock.json","type":"file","depth":2,"ext":".json","category":"backend","isLockfile":true,"size":24853,"lines":639,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]},{"id":"backend/package.json","name":"package.json","path":"backend/package.json","type":"file","depth":2,"ext":".json","category":"backend","isLockfile":false,"size":369,"lines":19,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]},{"id":"backend/README.md","name":"README.md","path":"backend/README.md","type":"file","depth":2,"ext":".md","category":"backend","isLockfile":false,"size":107,"lines":4,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]}]},{"id":"frontend","name":"frontend","path":"frontend","type":"directory","depth":1,"category":"frontend","size":2048713,"lines":10694,"codeLines":1787,"fileCount":57,"dirCount":7,"children":[{"id":"frontend/.expo-shared","name":".expo-shared","path":"frontend/.expo-shared","type":"directory","depth":2,"category":"frontend","size":154,"lines":4,"codeLines":0,"fileCount":1,"dirCount":0,"children":[{"id":"frontend/.expo-shared/assets.json","name":"assets.json","path":"frontend/.expo-shared/assets.json","type":"file","depth":3,"ext":".json","category":"frontend","isLockfile":false,"size":154,"lines":4,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]}]},{"id":"frontend/assets","name":"assets","path":"frontend/assets","type":"directory","depth":2,"category":"assets","size":1641324,"lines":17,"codeLines":17,"fileCount":28,"dirCount":2,"children":[{"id":"frontend/assets/fonts","name":"fonts","path":"frontend/assets/fonts","type":"directory","depth":3,"category":"assets","size":1305306,"lines":5,"codeLines":5,"fileCount":5,"dirCount":0,"children":[{"id":"frontend/assets/fonts/Fonts.jsx","name":"Fonts.jsx","path":"frontend/assets/fonts/Fonts.jsx","type":"file","depth":4,"ext":".jsx","category":"assets","isLockfile":false,"size":158,"lines":5,"codeLines":5,"exports":["Fonts"],"imports":["frontend/assets/fonts/SF-Pro-Display-Bold.otf","frontend/assets/fonts/SF-Pro-Display-Regular.otf"],"externalImports":[],"unresolvedImports":[],"importedBy":["frontend/screens/HomeMap.jsx","frontend/App.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/assets/fonts/SF-Pro-Display-Bold.otf","name":"SF-Pro-Display-Bold.otf","path":"frontend/assets/fonts/SF-Pro-Display-Bold.otf","type":"file","depth":4,"ext":".otf","category":"assets","isLockfile":false,"size":334728,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":["frontend/assets/fonts/Fonts.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/assets/fonts/SF-Pro-Display-Medium.otf","name":"SF-Pro-Display-Medium.otf","path":"frontend/assets/fonts/SF-Pro-Display-Medium.otf","type":"file","depth":4,"ext":".otf","category":"assets","isLockfile":false,"size":335512,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/assets/fonts/SF-Pro-Display-Regular.otf","name":"SF-Pro-Display-Regular.otf","path":"frontend/assets/fonts/SF-Pro-Display-Regular.otf","type":"file","depth":4,"ext":".otf","category":"assets","isLockfile":false,"size":298944,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":["frontend/assets/fonts/Fonts.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/assets/fonts/SF-Pro-Display-Semibold.otf","name":"SF-Pro-Display-Semibold.otf","path":"frontend/assets/fonts/SF-Pro-Display-Semibold.otf","type":"file","depth":4,"ext":".otf","category":"assets","isLockfile":false,"size":335964,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]}]},{"id":"frontend/assets/images","name":"images","path":"frontend/assets/images","type":"directory","depth":3,"category":"assets","size":327528,"lines":0,"codeLines":0,"fileCount":20,"dirCount":0,"children":[{"id":"frontend/assets/images/berkeley-bowl.png","name":"berkeley-bowl.png","path":"frontend/assets/images/berkeley-bowl.png","type":"file","depth":4,"ext":".png","category":"assets","isLockfile":false,"size":43985,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":["frontend/components/CarouselCard.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/assets/images/celebrate.png","name":"celebrate.png","path":"frontend/assets/images/celebrate.png","type":"file","depth":4,"ext":".png","category":"assets","isLockfile":false,"size":20259,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":["frontend/components/CheckInCard.jsx","frontend/components/WaitlistCard.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/assets/images/destination.png","name":"destination.png","path":"frontend/assets/images/destination.png","type":"file","depth":4,"ext":".png","category":"assets","isLockfile":false,"size":23649,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":["frontend/components/ClosertoStoreCard.jsx","frontend/components/WaitlistCard.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/assets/images/feedingamerica.png","name":"feedingamerica.png","path":"frontend/assets/images/feedingamerica.png","type":"file","depth":4,"ext":".png","category":"assets","isLockfile":false,"size":27923,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":["frontend/screens/DonationScreen.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/assets/images/focus.png","name":"focus.png","path":"frontend/assets/images/focus.png","type":"file","depth":4,"ext":".png","category":"assets","isLockfile":false,"size":3827,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":["frontend/components/StoreMarker.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/assets/images/heatlh-rating.png","name":"heatlh-rating.png","path":"frontend/assets/images/heatlh-rating.png","type":"file","depth":4,"ext":".png","category":"assets","isLockfile":false,"size":466,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":["frontend/components/StoreInfo.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/assets/images/list.png","name":"list.png","path":"frontend/assets/images/list.png","type":"file","depth":4,"ext":".png","category":"assets","isLockfile":false,"size":24517,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":["frontend/components/CarouselCard.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/assets/images/mask.png","name":"mask.png","path":"frontend/assets/images/mask.png","type":"file","depth":4,"ext":".png","category":"assets","isLockfile":false,"size":14118,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":["frontend/components/CarouselCard.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/assets/images/neighbors.png","name":"neighbors.png","path":"frontend/assets/images/neighbors.png","type":"file","depth":4,"ext":".png","category":"assets","isLockfile":false,"size":9978,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":["frontend/components/CarouselCard.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/assets/images/ratingStar.png","name":"ratingStar.png","path":"frontend/assets/images/ratingStar.png","type":"file","depth":4,"ext":".png","category":"assets","isLockfile":false,"size":3275,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":["frontend/screens/RatingScreen.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/assets/images/scenery.png","name":"scenery.png","path":"frontend/assets/images/scenery.png","type":"file","depth":4,"ext":".png","category":"assets","isLockfile":false,"size":39644,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":["frontend/screens/DonationScreen.jsx","frontend/screens/RatingScreen.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/assets/images/small-business.png","name":"small-business.png","path":"frontend/assets/images/small-business.png","type":"file","depth":4,"ext":".png","category":"assets","isLockfile":false,"size":6621,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":["frontend/components/CarouselCard.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/assets/images/social-distance.png","name":"social-distance.png","path":"frontend/assets/images/social-distance.png","type":"file","depth":4,"ext":".png","category":"assets","isLockfile":false,"size":16517,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":["frontend/components/CarouselCard.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/assets/images/starEmpty.png","name":"starEmpty.png","path":"frontend/assets/images/starEmpty.png","type":"file","depth":4,"ext":".png","category":"assets","isLockfile":false,"size":3171,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":["frontend/components/StoreInfo.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/assets/images/starFilled.png","name":"starFilled.png","path":"frontend/assets/images/starFilled.png","type":"file","depth":4,"ext":".png","category":"assets","isLockfile":false,"size":3322,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":["frontend/components/StoreInfo.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/assets/images/starHalf.png","name":"starHalf.png","path":"frontend/assets/images/starHalf.png","type":"file","depth":4,"ext":".png","category":"assets","isLockfile":false,"size":2174,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":["frontend/components/StoreInfo.jsx","frontend/screens/RatingScreen.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/assets/images/starOutline.png","name":"starOutline.png","path":"frontend/assets/images/starOutline.png","type":"file","depth":4,"ext":".png","category":"assets","isLockfile":false,"size":4709,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":["frontend/screens/RatingScreen.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/assets/images/time.png","name":"time.png","path":"frontend/assets/images/time.png","type":"file","depth":4,"ext":".png","category":"assets","isLockfile":false,"size":37746,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":["frontend/components/LeaveWaitlistCard.jsx","frontend/components/WaitlistCard.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/assets/images/unfocus.png","name":"unfocus.png","path":"frontend/assets/images/unfocus.png","type":"file","depth":4,"ext":".png","category":"assets","isLockfile":false,"size":2037,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":["frontend/components/StoreMarker.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/assets/images/wholefoods.png","name":"wholefoods.png","path":"frontend/assets/images/wholefoods.png","type":"file","depth":4,"ext":".png","category":"assets","isLockfile":false,"size":39590,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":["frontend/components/CarouselCard.jsx"],"routes":[],"screens":[],"apiCalls":[]}]},{"id":"frontend/assets/Colors.jsx","name":"Colors.jsx","path":"frontend/assets/Colors.jsx","type":"file","depth":3,"ext":".jsx","category":"assets","isLockfile":false,"size":221,"lines":12,"codeLines":12,"exports":["Colors"],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":["frontend/components/Carousel.jsx","frontend/components/CarouselCard.jsx","frontend/components/StoreInfo.jsx","frontend/components/StoreMarker.jsx","frontend/screens/Countdown.jsx","frontend/screens/DonationScreen.jsx","frontend/screens/RatingScreen.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/assets/icon.png","name":"icon.png","path":"frontend/assets/icon.png","type":"file","depth":3,"ext":".png","category":"assets","isLockfile":false,"size":1091,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/assets/splash.png","name":"splash.png","path":"frontend/assets/splash.png","type":"file","depth":3,"ext":".png","category":"assets","isLockfile":false,"size":7178,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]}]},{"id":"frontend/components","name":"components","path":"frontend/components","type":"directory","depth":2,"category":"frontend","size":29391,"lines":1126,"codeLines":1126,"fileCount":14,"dirCount":0,"children":[{"id":"frontend/components/BaseComponents.jsx","name":"BaseComponents.jsx","path":"frontend/components/BaseComponents.jsx","type":"file","depth":3,"ext":".jsx","category":"frontend","isLockfile":false,"size":1642,"lines":91,"codeLines":91,"exports":["TextBold","TextRegular","LargeHeader","Time","SmallHeader","TinyHeader","ButtonText","BodyText","AddressText","WaitBottomCard","WaitCardStoreTitle","WaitCardText","WaitCardButtonPosition","WaitCardImage","BaseScreen"],"imports":[],"externalImports":["styled-components"],"unresolvedImports":[],"importedBy":["frontend/components/BottomCardContainer.jsx","frontend/components/CarouselCard.jsx","frontend/components/CheckInCard.jsx","frontend/components/ClosertoStoreCard.jsx","frontend/components/LeaveWaitlistCard.jsx","frontend/components/LongBottomCardContainer.jsx","frontend/components/StoreInfo.jsx","frontend/components/WaitlistCard.jsx","frontend/screens/Countdown.jsx","frontend/screens/DonationScreen.jsx","frontend/screens/RatingScreen.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/components/BottomButton.jsx","name":"BottomButton.jsx","path":"frontend/components/BottomButton.jsx","type":"file","depth":3,"ext":".jsx","category":"frontend","isLockfile":false,"size":1221,"lines":70,"codeLines":70,"exports":["graytheme","whitetheme","bluetheme","greentheme","BottomButton"],"imports":[],"externalImports":["react","react-native","react-native-elements"],"unresolvedImports":[],"importedBy":["frontend/components/BottomCardContainer.jsx","frontend/components/CheckInCard.jsx","frontend/components/ClosertoStoreCard.jsx","frontend/components/LeaveWaitlistCard.jsx","frontend/components/LongBottomCardContainer.jsx","frontend/components/WaitlistCard.jsx","frontend/screens/DonationScreen.jsx","frontend/screens/RatingScreen.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/components/BottomCardContainer.jsx","name":"BottomCardContainer.jsx","path":"frontend/components/BottomCardContainer.jsx","type":"file","depth":3,"ext":".jsx","category":"frontend","isLockfile":false,"size":2496,"lines":102,"codeLines":102,"exports":["BottomCard"],"imports":["frontend/components/CarouselCard.jsx","frontend/components/Carousel.jsx","frontend/components/StoreInfo.jsx","frontend/components/BottomButton.jsx","frontend/components/BaseComponents.jsx"],"externalImports":["react","react-native","axios"],"unresolvedImports":[],"importedBy":["frontend/screens/Maps.jsx"],"routes":[],"screens":[],"apiCalls":[{"method":"GET","url":"https://hacknow-bp.uc.r.appspot.com/login"}]},{"id":"frontend/components/Carousel.jsx","name":"Carousel.jsx","path":"frontend/components/Carousel.jsx","type":"file","depth":3,"ext":".jsx","category":"frontend","isLockfile":false,"size":2146,"lines":96,"codeLines":96,"exports":["CarouselApp"],"imports":["frontend/assets/Colors.jsx","frontend/components/CarouselCard.jsx"],"externalImports":["react","react-native","react-native-snap-carousel","styled-components"],"unresolvedImports":[],"importedBy":["frontend/components/BottomCardContainer.jsx","frontend/components/LongBottomCardContainer.jsx","frontend/components/WaitlistCard.jsx","frontend/screens/HomeMap.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/components/CarouselCard.jsx","name":"CarouselCard.jsx","path":"frontend/components/CarouselCard.jsx","type":"file","depth":3,"ext":".jsx","category":"frontend","isLockfile":false,"size":3789,"lines":120,"codeLines":120,"exports":["CarouselCard","Card","Container","TitleText","BodyText"],"imports":["frontend/assets/Colors.jsx","frontend/components/BaseComponents.jsx","frontend/assets/images/small-business.png","frontend/assets/images/social-distance.png","frontend/assets/images/neighbors.png","frontend/assets/images/list.png","frontend/assets/images/mask.png","frontend/assets/images/berkeley-bowl.png","frontend/assets/images/wholefoods.png"],"externalImports":["react","styled-components","react-native"],"unresolvedImports":[],"importedBy":["frontend/components/BottomCardContainer.jsx","frontend/components/Carousel.jsx","frontend/components/LongBottomCardContainer.jsx","frontend/components/WaitlistCard.jsx","frontend/screens/Confirmation.jsx","frontend/screens/HomeMap.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/components/CheckInCard.jsx","name":"CheckInCard.jsx","path":"frontend/components/CheckInCard.jsx","type":"file","depth":3,"ext":".jsx","category":"frontend","isLockfile":false,"size":2500,"lines":83,"codeLines":83,"exports":["CheckInCard","WaitDestImage","OrangeText","LeaveWaitlistButton","CheckInCardText"],"imports":["frontend/components/BottomButton.jsx","frontend/components/BaseComponents.jsx","frontend/assets/images/celebrate.png"],"externalImports":["react","expo-font","styled-components","react-native-elements","react-native"],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/components/ClosertoStoreCard.jsx","name":"ClosertoStoreCard.jsx","path":"frontend/components/ClosertoStoreCard.jsx","type":"file","depth":3,"ext":".jsx","category":"frontend","isLockfile":false,"size":2848,"lines":96,"codeLines":96,"exports":["ClosertoStoreCard","WaitDestImage","LeaveWaitlistButton","OrangeBox","OrangeBoxText"],"imports":["frontend/components/BottomButton.jsx","frontend/components/BaseComponents.jsx","frontend/assets/images/destination.png"],"externalImports":["react","expo-font","styled-components","react-native-elements","react-native"],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/components/LeaveWaitlistCard.jsx","name":"LeaveWaitlistCard.jsx","path":"frontend/components/LeaveWaitlistCard.jsx","type":"file","depth":3,"ext":".jsx","category":"frontend","isLockfile":false,"size":1732,"lines":57,"codeLines":57,"exports":["LeaveWaitlistCard","OrangeBox","OrangeBoxText"],"imports":["frontend/components/BottomButton.jsx","frontend/components/BaseComponents.jsx","frontend/assets/images/time.png"],"externalImports":["react","expo-font","react-native","styled-components"],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/components/LongBottomCardContainer.jsx","name":"LongBottomCardContainer.jsx","path":"frontend/components/LongBottomCardContainer.jsx","type":"file","depth":3,"ext":".jsx","category":"frontend","isLockfile":false,"size":1280,"lines":55,"codeLines":55,"exports":["BottomCard","Card","StoreInfoCard"],"imports":["frontend/components/CarouselCard.jsx","frontend/components/Carousel.jsx","frontend/components/StoreInfo.jsx","frontend/components/BottomButton.jsx","frontend/components/BaseComponents.jsx"],"externalImports":["react","react-native","styled-components"],"unresolvedImports":[],"importedBy":["frontend/screens/Countdown.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/components/Navigation.jsx","name":"Navigation.jsx","path":"frontend/components/Navigation.jsx","type":"file","depth":3,"ext":".jsx","category":"frontend","isLockfile":false,"size":989,"lines":26,"codeLines":26,"exports":["AppContainer"],"imports":["frontend/screens/Maps.jsx","frontend/screens/Confirmation.jsx","frontend/screens/Countdown.jsx","frontend/screens/DonationScreen.jsx","frontend/screens/RatingScreen.jsx"],"externalImports":["react","@react-navigation/native","@react-navigation/stack"],"unresolvedImports":[],"importedBy":["frontend/App.jsx"],"routes":[],"screens":[{"name":"Map","component":"MapScreen"},{"name":"Confirmation","component":"ConfirmationScreen"},{"name":"Countdown","component":"Countdown"},{"name":"Donation","component":"DonationScreen"},{"name":"Rating","component":"RatingScreen"}],"apiCalls":[]},{"id":"frontend/components/StoreInfo.jsx","name":"StoreInfo.jsx","path":"frontend/components/StoreInfo.jsx","type":"file","depth":3,"ext":".jsx","category":"frontend","isLockfile":false,"size":2325,"lines":95,"codeLines":95,"exports":["StoreInfo"],"imports":["frontend/assets/Colors.jsx","frontend/components/BaseComponents.jsx","frontend/assets/images/starFilled.png","frontend/assets/images/starEmpty.png","frontend/assets/images/starHalf.png","frontend/assets/images/heatlh-rating.png"],"externalImports":["react","react-native","styled-components","react-native-stars"],"unresolvedImports":[],"importedBy":["frontend/components/BottomCardContainer.jsx","frontend/components/LongBottomCardContainer.jsx","frontend/components/WaitlistCard.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/components/StoreMarker.jsx","name":"StoreMarker.jsx","path":"frontend/components/StoreMarker.jsx","type":"file","depth":3,"ext":".jsx","category":"frontend","isLockfile":false,"size":1286,"lines":51,"codeLines":51,"exports":["MarkerContainer","MarkerStoreContainer","MarkerStoreName"],"imports":["frontend/assets/Colors.jsx","frontend/assets/images/focus.png","frontend/assets/images/unfocus.png"],"externalImports":["react","react-native","styled-components"],"unresolvedImports":[],"importedBy":["frontend/screens/Maps.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/components/Timer.jsx","name":"Timer.jsx","path":"frontend/components/Timer.jsx","type":"file","depth":3,"ext":".jsx","category":"frontend","isLockfile":false,"size":517,"lines":19,"codeLines":19,"exports":["Timer"],"imports":[],"externalImports":["react","react-native-countdown-component"],"unresolvedImports":[],"importedBy":["frontend/screens/Countdown.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/components/WaitlistCard.jsx","name":"WaitlistCard.jsx","path":"frontend/components/WaitlistCard.jsx","type":"file","depth":3,"ext":".jsx","category":"frontend","isLockfile":false,"size":4620,"lines":165,"codeLines":165,"exports":["WaitlistCard"],"imports":["frontend/components/CarouselCard.jsx","frontend/components/Carousel.jsx","frontend/components/StoreInfo.jsx","frontend/components/BottomButton.jsx","frontend/components/BaseComponents.jsx","frontend/assets/images/time.png","frontend/assets/images/destination.png","frontend/assets/images/celebrate.png"],"externalImports":["react","react-native","react-native-elements","styled-components"],"unresolvedImports":[],"importedBy":["frontend/screens/Maps.jsx","frontend/App.jsx"],"routes":[],"screens":[],"apiCalls":[]}]},{"id":"frontend/screens","name":"screens","path":"frontend/screens","type":"directory","depth":2,"category":"frontend","size":13585,"lines":568,"codeLines":568,"fileCount":6,"dirCount":0,"children":[{"id":"frontend/screens/Confirmation.jsx","name":"Confirmation.jsx","path":"frontend/screens/Confirmation.jsx","type":"file","depth":3,"ext":".jsx","category":"frontend","isLockfile":false,"size":250,"lines":13,"codeLines":13,"exports":["ConfirmationScreen"],"imports":["frontend/components/CarouselCard.jsx"],"externalImports":["react","react-native"],"unresolvedImports":[],"importedBy":["frontend/components/Navigation.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/screens/Countdown.jsx","name":"Countdown.jsx","path":"frontend/screens/Countdown.jsx","type":"file","depth":3,"ext":".jsx","category":"frontend","isLockfile":false,"size":1625,"lines":57,"codeLines":57,"exports":["Countdown","Background","TimerText","TimerBox"],"imports":["frontend/components/LongBottomCardContainer.jsx","frontend/components/BaseComponents.jsx","frontend/assets/Colors.jsx","frontend/components/Timer.jsx"],"externalImports":["react","react-native","react-native-stars","styled-components"],"unresolvedImports":[],"importedBy":["frontend/components/Navigation.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/screens/DonationScreen.jsx","name":"DonationScreen.jsx","path":"frontend/screens/DonationScreen.jsx","type":"file","depth":3,"ext":".jsx","category":"frontend","isLockfile":false,"size":3017,"lines":122,"codeLines":122,"exports":["DonationScreen"],"imports":["frontend/components/BaseComponents.jsx","frontend/assets/Colors.jsx","frontend/components/BottomButton.jsx","frontend/assets/images/feedingamerica.png","frontend/assets/images/scenery.png"],"externalImports":["react","react-native","react-native-stars","styled-components"],"unresolvedImports":[],"importedBy":["frontend/components/Navigation.jsx"],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/screens/HomeMap.jsx","name":"HomeMap.jsx","path":"frontend/screens/HomeMap.jsx","type":"file","depth":3,"ext":".jsx","category":"frontend","isLockfile":false,"size":1278,"lines":67,"codeLines":67,"exports":["HomeMap"],"imports":["frontend/components/Carousel.jsx","frontend/components/CarouselCard.jsx","frontend/assets/fonts/Fonts.jsx"],"externalImports":["react","expo-font","react-native-global-props","react-native"],"unresolvedImports":["@components/Map"],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/screens/Maps.jsx","name":"Maps.jsx","path":"frontend/screens/Maps.jsx","type":"file","depth":3,"ext":".jsx","category":"frontend","isLockfile":false,"size":4363,"lines":181,"codeLines":181,"exports":["Map"],"imports":["frontend/components/StoreMarker.jsx","frontend/components/BottomCardContainer.jsx","frontend/utils/location.js","frontend/components/WaitlistCard.jsx"],"externalImports":["react","react-native","react-native-maps","axios"],"unresolvedImports":[],"importedBy":["frontend/components/Navigation.jsx"],"routes":[],"screens":[],"apiCalls":[{"method":"GET","url":"https://hacknow-bp.uc.r.appspot.com/closestStores"}]},{"id":"frontend/screens/RatingScreen.jsx","name":"RatingScreen.jsx","path":"frontend/screens/RatingScreen.jsx","type":"file","depth":3,"ext":".jsx","category":"frontend","isLockfile":false,"size":3052,"lines":128,"codeLines":128,"exports":["RatingScreen"],"imports":["frontend/components/BaseComponents.jsx","frontend/assets/Colors.jsx","frontend/components/BottomButton.jsx","frontend/assets/images/ratingStar.png","frontend/assets/images/starOutline.png","frontend/assets/images/starHalf.png","frontend/assets/images/scenery.png"],"externalImports":["react","react-native","react-native-stars","styled-components"],"unresolvedImports":[],"importedBy":["frontend/components/Navigation.jsx"],"routes":[],"screens":[],"apiCalls":[]}]},{"id":"frontend/utils","name":"utils","path":"frontend/utils","type":"directory","depth":2,"category":"frontend","size":405,"lines":16,"codeLines":16,"fileCount":1,"dirCount":0,"children":[{"id":"frontend/utils/location.js","name":"location.js","path":"frontend/utils/location.js","type":"file","depth":3,"ext":".js","category":"frontend","isLockfile":false,"size":405,"lines":16,"codeLines":16,"exports":["getLocation"],"imports":[],"externalImports":["expo-location"],"unresolvedImports":[],"importedBy":["frontend/screens/Maps.jsx"],"routes":[],"screens":[],"apiCalls":[]}]},{"id":"frontend/.eslintrc.json","name":".eslintrc.json","path":"frontend/.eslintrc.json","type":"file","depth":2,"ext":".json","category":"frontend","isLockfile":false,"size":264,"lines":9,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/.gitignore","name":".gitignore","path":"frontend/.gitignore","type":"file","depth":2,"ext":"(none)","category":"frontend","isLockfile":false,"size":130,"lines":15,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/app.json","name":"app.json","path":"frontend/app.json","type":"file","depth":2,"ext":".json","category":"frontend","isLockfile":false,"size":646,"lines":34,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/App.jsx","name":"App.jsx","path":"frontend/App.jsx","type":"file","depth":2,"ext":".jsx","category":"frontend","isLockfile":false,"size":887,"lines":42,"codeLines":42,"exports":["App"],"imports":["frontend/assets/fonts/Fonts.jsx","frontend/components/Navigation.jsx","frontend/components/WaitlistCard.jsx"],"externalImports":["react","expo-font","react-native-global-props"],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/babel.config.js","name":"babel.config.js","path":"frontend/babel.config.js","type":"file","depth":2,"ext":".js","category":"frontend","isLockfile":false,"size":358,"lines":18,"codeLines":18,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/package-lock.json","name":"package-lock.json","path":"frontend/package-lock.json","type":"file","depth":2,"ext":".json","category":"frontend","isLockfile":true,"size":359981,"lines":8796,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]},{"id":"frontend/package.json","name":"package.json","path":"frontend/package.json","type":"file","depth":2,"ext":".json","category":"frontend","isLockfile":false,"size":1588,"lines":49,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]}]},{"id":"tools","name":"tools","path":"tools","type":"directory","depth":1,"category":"tools","size":74761,"lines":2558,"codeLines":2521,"fileCount":5,"dirCount":1,"children":[{"id":"tools/project-hierarchy","name":"project-hierarchy","path":"tools/project-hierarchy","type":"directory","depth":2,"category":"tools","size":74761,"lines":2558,"codeLines":2521,"fileCount":5,"dirCount":0,"children":[{"id":"tools/project-hierarchy/analyze.js","name":"analyze.js","path":"tools/project-hierarchy/analyze.js","type":"file","depth":3,"ext":".js","category":"tools","isLockfile":false,"size":17181,"lines":600,"codeLines":600,"exports":["analyzeProject","formatAsciiTree","formatBytes","classifyCategory","parseJsMetadata"],"imports":[],"externalImports":["fs","path"],"unresolvedImports":[],"importedBy":["tools/project-hierarchy/analyze.test.js","tools/project-hierarchy/generate.js"],"routes":[],"screens":[],"apiCalls":[]},{"id":"tools/project-hierarchy/analyze.test.js","name":"analyze.test.js","path":"tools/project-hierarchy/analyze.test.js","type":"file","depth":3,"ext":".js","category":"tools","isLockfile":false,"size":3732,"lines":91,"codeLines":91,"exports":[],"imports":["tools/project-hierarchy/analyze.js","tools/project-hierarchy/renderHtml.js","tools/project-hierarchy/generate.js"],"externalImports":["node:test","node:assert","node:fs","node:os","node:path"],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]},{"id":"tools/project-hierarchy/generate.js","name":"generate.js","path":"tools/project-hierarchy/generate.js","type":"file","depth":3,"ext":".js","category":"tools","isLockfile":false,"size":3873,"lines":135,"codeLines":135,"exports":["parseArgs","run"],"imports":["tools/project-hierarchy/analyze.js","tools/project-hierarchy/renderHtml.js"],"externalImports":["fs","path","http"],"unresolvedImports":[],"importedBy":["tools/project-hierarchy/analyze.test.js"],"routes":[],"screens":[],"apiCalls":[]},{"id":"tools/project-hierarchy/README.md","name":"README.md","path":"tools/project-hierarchy/README.md","type":"file","depth":3,"ext":".md","category":"tools","isLockfile":false,"size":1659,"lines":37,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]},{"id":"tools/project-hierarchy/renderHtml.js","name":"renderHtml.js","path":"tools/project-hierarchy/renderHtml.js","type":"file","depth":3,"ext":".js","category":"tools","isLockfile":false,"size":48316,"lines":1695,"codeLines":1695,"exports":["renderHtml","serializeForScript"],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":["tools/project-hierarchy/analyze.test.js","tools/project-hierarchy/generate.js"],"routes":[],"screens":[],"apiCalls":[]}]}]},{"id":".eslintrc.json","name":".eslintrc.json","path":".eslintrc.json","type":"file","depth":1,"ext":".json","category":"config","isLockfile":false,"size":264,"lines":9,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]},{"id":".gitignore","name":".gitignore","path":".gitignore","type":"file","depth":1,"ext":"(none)","category":"config","isLockfile":false,"size":32,"lines":4,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]},{"id":".prettierrc","name":".prettierrc","path":".prettierrc","type":"file","depth":1,"ext":"(none)","category":"config","isLockfile":false,"size":119,"lines":7,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]},{"id":"package-lock.json","name":"package-lock.json","path":"package-lock.json","type":"file","depth":1,"ext":".json","category":"config","isLockfile":true,"size":160898,"lines":3721,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]},{"id":"package.json","name":"package.json","path":"package.json","type":"file","depth":1,"ext":".json","category":"config","isLockfile":false,"size":964,"lines":35,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]},{"id":"test.txt","name":"test.txt","path":"test.txt","type":"file","depth":1,"ext":".txt","category":"other","isLockfile":false,"size":5,"lines":2,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]},{"id":"yarn.lock","name":"yarn.lock","path":"yarn.lock","type":"file","depth":1,"ext":".lock","category":"config","isLockfile":true,"size":148193,"lines":0,"codeLines":0,"exports":[],"imports":[],"externalImports":[],"unresolvedImports":[],"importedBy":[],"routes":[],"screens":[],"apiCalls":[]}]}}</script>
+<script>
+(function () {
+  const DATA = JSON.parse(document.getElementById('hierarchy-data').textContent);
+
+  const CAT_LABELS = {
+    root: 'Root',
+    frontend: 'Frontend',
+    backend: 'Backend',
+    assets: 'Assets',
+    config: 'Config',
+    tools: 'Tools',
+    other: 'Other',
+  };
+
+  const CAT_COLORS = {
+    root: 'var(--cat-root)',
+    frontend: 'var(--cat-frontend)',
+    backend: 'var(--cat-backend)',
+    assets: 'var(--cat-assets)',
+    config: 'var(--cat-config)',
+    tools: 'var(--cat-tools)',
+    other: 'var(--cat-other)',
+  };
+
+  // Index all nodes by id
+  const nodeById = new Map();
+  const parentById = new Map();
+  function indexTree(node, parent) {
+    nodeById.set(node.id, node);
+    if (parent) parentById.set(node.id, parent);
+    if (node.children) {
+      node.children.forEach((child) => indexTree(child, node));
+    }
+  }
+  indexTree(DATA.tree, null);
+
+  function defaultExpandedSet() {
+    const set = new Set(['.']);
+    nodeById.forEach((node) => {
+      if (node.type !== 'directory') return;
+      if (node.depth <= 1) {
+        set.add(node.id);
+      } else if (
+        node.depth === 2 &&
+        node.category !== 'assets' &&
+        node.fileCount <= 16
+      ) {
+        set.add(node.id);
+      }
+    });
+    return set;
+  }
+
+  const state = {
+    view: 'tree',
+    category: 'all',
+    search: '',
+    selectedId: nodeById.has('frontend/App.jsx')
+      ? 'frontend/App.jsx'
+      : DATA.tree.id,
+    expanded: defaultExpandedSet(),
+    zoom: 1,
+    treemapRootId: '.',
+    treemapMetric: 'codeLines',
+  };
+
+  function formatBytes(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+
+  function formatNum(n) {
+    return Number(n || 0).toLocaleString();
+  }
+
+  function el(tag, attrs, text) {
+    const node = document.createElement(tag);
+    if (attrs) {
+      Object.entries(attrs).forEach(([k, v]) => {
+        if (k === 'className') node.className = v;
+        else if (k === 'style' && typeof v === 'object') Object.assign(node.style, v);
+        else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2).toLowerCase(), v);
+        else node.setAttribute(k, v);
+      });
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function svgEl(tag, attrs, text) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    if (attrs) {
+      Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, String(v)));
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function matchesFilter(node) {
+    const q = state.search.trim().toLowerCase();
+    const catOk =
+      state.category === 'all' ||
+      node.id === '.' ||
+      node.category === state.category;
+
+    if (node.type === 'file') {
+      if (!catOk) return false;
+      if (!q) return true;
+      return (
+        node.path.toLowerCase().includes(q) ||
+        node.name.toLowerCase().includes(q) ||
+        (node.exports || []).some((ex) => ex.toLowerCase().includes(q))
+      );
+    }
+
+    if (!node.children || node.children.length === 0) return catOk && !q;
+    const anyChildMatches = node.children.some((child) => matchesFilter(child));
+    if (q) {
+      return anyChildMatches || (catOk && node.path.toLowerCase().includes(q));
+    }
+    return anyChildMatches || (state.category === 'all');
+  }
+
+  function expandAncestors(id) {
+    let curr = parentById.get(id);
+    while (curr) {
+      state.expanded.add(curr.id);
+      curr = parentById.get(curr.id);
+    }
+  }
+
+  function selectNode(id, revealInTree) {
+    if (!nodeById.has(id)) return;
+    state.selectedId = id;
+    if (revealInTree) expandAncestors(id);
+    renderAll();
+  }
+
+  // Render KPIs
+  function renderKpis() {
+    const s = DATA.summary;
+    const grid = document.getElementById('kpiGrid');
+    grid.innerHTML = '';
+
+    const items = [
+      {
+        label: 'Hierarchy',
+        value: formatNum(s.totalFiles) + ' files',
+        sub: formatNum(s.totalDirs) + ' directories · ' + formatBytes(s.totalSize),
+      },
+      {
+        label: 'Source Code',
+        value: formatNum(s.codeLines) + ' LOC',
+        sub: DATA.projectName + ' · ' + s.byExtension.length + ' file types',
+      },
+      {
+        label: 'Module Links',
+        value: formatNum(s.totalInternalEdges),
+        sub: s.unresolvedCount > 0
+          ? s.unresolvedCount + ' unresolved import' + (s.unresolvedCount === 1 ? '' : 's')
+          : 'All internal imports resolved',
+      },
+      {
+        label: 'App Surface',
+        value: s.routes.length + ' routes · ' + s.screens.length + ' screens',
+        sub: s.apiCalls.length + ' API call' + (s.apiCalls.length === 1 ? '' : 's') + ' detected',
+      },
+    ];
+
+    items.forEach((item) => {
+      const card = el('div', { className: 'kpi-card' });
+      card.appendChild(el('div', { className: 'kpi-label' }, item.label));
+      card.appendChild(el('div', { className: 'kpi-value' }, item.value));
+      card.appendChild(el('div', { className: 'kpi-sub' }, item.sub));
+      grid.appendChild(card);
+    });
+  }
+
+  // Render category pills & stacked bar
+  function renderFilters() {
+    const pillsWrap = document.getElementById('categoryPills');
+    pillsWrap.innerHTML = '';
+
+    const allBtn = el('button', {
+      className: 'pill' + (state.category === 'all' ? ' active' : ''),
+      type: 'button',
+      onClick: () => {
+        state.category = 'all';
+        renderAll();
+      },
+    }, 'All (' + DATA.summary.totalFiles + ')');
+    pillsWrap.appendChild(allBtn);
+
+    DATA.summary.byCategory.forEach((cat) => {
+      const btn = el('button', {
+        className: 'pill' + (state.category === cat.category ? ' active' : ''),
+        type: 'button',
+        onClick: () => {
+          state.category = state.category === cat.category ? 'all' : cat.category;
+          renderAll();
+        },
+      });
+      btn.appendChild(el('span', { className: 'dot', style: { background: CAT_COLORS[cat.category] || CAT_COLORS.other } }));
+      btn.appendChild(document.createTextNode((CAT_LABELS[cat.category] || cat.category) + ' (' + cat.files + ')'));
+      pillsWrap.appendChild(btn);
+    });
+
+    const bar = document.getElementById('distBar');
+    bar.innerHTML = '';
+    const total = Math.max(DATA.summary.totalFiles, 1);
+    DATA.summary.byCategory.forEach((cat) => {
+      const pct = (cat.files / total) * 100;
+      const seg = el('div', {
+        className: 'dist-seg',
+        title: (CAT_LABELS[cat.category] || cat.category) + ': ' + cat.files + ' files (' + formatNum(cat.codeLines) + ' LOC)',
+        style: {
+          width: pct.toFixed(2) + '%',
+          background: CAT_COLORS[cat.category] || CAT_COLORS.other,
+          opacity: state.category === 'all' || state.category === cat.category ? '1' : '0.25',
+        },
+        onClick: () => {
+          state.category = state.category === cat.category ? 'all' : cat.category;
+          renderAll();
+        },
+      });
+      bar.appendChild(seg);
+    });
+  }
+
+  // View 1: Horizontal Collapsible SVG Tree
+  function renderTree() {
+    const svg = document.getElementById('treeSvg');
+    svg.innerHTML = '';
+
+    const selectedNode = nodeById.get(state.selectedId);
+    const outSet = new Set(selectedNode && selectedNode.imports ? selectedNode.imports : []);
+    const inSet = new Set(selectedNode && selectedNode.importedBy ? selectedNode.importedBy : []);
+    const hasSearch = state.search.trim().length > 0;
+
+    const ROW_H = 30;
+    const COL_W = 196;
+    const NODE_W = 166;
+    const NODE_H = 22;
+    const PAD_X = 18;
+    const PAD_Y = 18;
+
+    let nextRow = 0;
+    const placedNodes = [];
+    const placedLinks = [];
+
+    function layout(node, depth) {
+      if (!matchesFilter(node)) return null;
+
+      const isDir = node.type === 'directory';
+      const isExpanded = isDir && (hasSearch || state.category !== 'all' || state.expanded.has(node.id));
+      const visibleChildren = [];
+
+      if (isDir && isExpanded && node.children) {
+        node.children.forEach((child) => {
+          const placed = layout(child, depth + 1);
+          if (placed) visibleChildren.push(placed);
+        });
+      }
+
+      let y;
+      if (visibleChildren.length === 0) {
+        y = PAD_Y + nextRow * ROW_H;
+        nextRow += 1;
+      } else {
+        const firstY = visibleChildren[0].y;
+        const lastY = visibleChildren[visibleChildren.length - 1].y;
+        y = (firstY + lastY) / 2;
+      }
+
+      const x = PAD_X + depth * COL_W;
+      const item = { node, x, y, depth, isExpanded, visibleChildren };
+      placedNodes.push(item);
+
+      visibleChildren.forEach((childItem) => {
+        placedLinks.push({ parent: item, child: childItem });
+      });
+
+      return item;
+    }
+
+    layout(DATA.tree, 0);
+
+    const maxDepth = placedNodes.reduce((m, p) => Math.max(m, p.depth), 0);
+    const rawWidth = Math.max(660, PAD_X * 2 + (maxDepth + 1) * COL_W);
+    const rawHeight = Math.max(380, PAD_Y * 2 + Math.max(nextRow, 1) * ROW_H);
+
+    svg.setAttribute('viewBox', '0 0 ' + rawWidth + ' ' + rawHeight);
+    svg.setAttribute('width', String(Math.round(rawWidth * state.zoom)));
+    svg.setAttribute('height', String(Math.round(rawHeight * state.zoom)));
+
+    const linkLayer = svgEl('g');
+    const nodeLayer = svgEl('g');
+    svg.appendChild(linkLayer);
+    svg.appendChild(nodeLayer);
+
+    placedLinks.forEach(({ parent, child }) => {
+      const x1 = parent.x + NODE_W;
+      const y1 = parent.y + NODE_H / 2;
+      const x2 = child.x;
+      const y2 = child.y + NODE_H / 2;
+      const midX = (x1 + x2) / 2;
+      const d = 'M ' + x1 + ' ' + y1 + ' C ' + midX + ' ' + y1 + ', ' + midX + ' ' + y2 + ', ' + x2 + ' ' + y2;
+      linkLayer.appendChild(svgEl('path', { class: 'tree-link', d }));
+    });
+
+    placedNodes.forEach(({ node, x, y, isExpanded }) => {
+      const isDir = node.type === 'directory';
+      const isSelected = node.id === state.selectedId;
+      const isOut = outSet.has(node.id);
+      const isIn = inSet.has(node.id);
+
+      let cls = 'tree-node' + (isDir ? ' is-dir' : '');
+      if (isSelected) cls += ' selected';
+      else if (isOut) cls += ' related-out';
+      else if (isIn) cls += ' related-in';
+
+      const g = svgEl('g', {
+        class: cls,
+        transform: 'translate(' + x + ',' + y + ')',
+      });
+
+      g.addEventListener('click', () => {
+        if (isDir && node.id !== '.') {
+          if (state.expanded.has(node.id)) state.expanded.delete(node.id);
+          else state.expanded.add(node.id);
+        }
+        state.selectedId = node.id;
+        renderAll();
+      });
+
+      g.appendChild(svgEl('rect', {
+        class: 'tree-node-bg',
+        x: 0,
+        y: 0,
+        width: NODE_W,
+        height: NODE_H,
+        rx: 6,
+        ry: 6,
+      }));
+
+      // Color bar on left edge
+      g.appendChild(svgEl('rect', {
+        x: 0,
+        y: 0,
+        width: 4,
+        height: NODE_H,
+        rx: 2,
+        fill: CAT_COLORS[node.category] || CAT_COLORS.other,
+      }));
+
+      const rawLabel = isDir ? (isExpanded ? '▾ ' : '▸ ') + node.name + '/' : node.name;
+      const maxChars = isDir ? 18 : 19;
+      const shortLabel = rawLabel.length > maxChars ? rawLabel.slice(0, maxChars - 1) + '…' : rawLabel;
+
+      g.appendChild(svgEl('text', {
+        class: 'tree-label',
+        x: 10,
+        y: 14.5,
+      }, shortLabel));
+
+      let badge = '';
+      if (isDir) {
+        badge = isExpanded ? String(node.fileCount) : '+' + node.fileCount;
+      } else if (node.codeLines > 0) {
+        badge = node.codeLines + 'L';
+      } else {
+        badge = formatBytes(node.size);
+      }
+
+      g.appendChild(svgEl('text', {
+        class: 'tree-meta',
+        x: NODE_W - 6,
+        y: 14.5,
+        'text-anchor': 'end',
+      }, badge));
+
+      const tooltip = node.path + (isDir
+        ? ' (' + node.fileCount + ' files, ' + formatNum(node.codeLines) + ' LOC)'
+        : ' (' + (node.codeLines > 0 ? node.codeLines + ' LOC, ' : '') + formatBytes(node.size) + ')');
+      g.appendChild(svgEl('title', {}, tooltip));
+
+      nodeLayer.appendChild(g);
+    });
+
+    document.getElementById('statusLine').textContent =
+      'Showing ' + placedNodes.length + ' visible nodes in hierarchy tree';
+  }
+
+  // View 2: Interactive Treemap
+  function nodeMetric(node) {
+    if (state.treemapMetric === 'size') return Math.max(node.size || 0, 1);
+    if (state.treemapMetric === 'fileCount') return node.type === 'directory' ? Math.max(node.fileCount, 1) : 1;
+    // codeLines fallback to tiny weight so non-code items still remain inspectable when drilled in
+    return node.codeLines > 0 ? node.codeLines : 0;
+  }
+
+  function layoutBinaryTreemap(items, x, y, w, h, out) {
+    if (items.length === 0 || w <= 0 || h <= 0) return;
+    if (items.length === 1) {
+      out.push({ item: items[0], x, y, w, h });
+      return;
+    }
+
+    const total = items.reduce((sum, it) => sum + it.value, 0);
+    if (total <= 0) return;
+
+    let acc = 0;
+    let splitIdx = 1;
+    for (let i = 0; i < items.length - 1; i += 1) {
+      acc += items[i].value;
+      splitIdx = i + 1;
+      if (acc >= total / 2) break;
+    }
+
+    const left = items.slice(0, splitIdx);
+    const right = items.slice(splitIdx);
+    const leftSum = left.reduce((s, it) => s + it.value, 0);
+    const ratio = leftSum / total;
+
+    if (w >= h) {
+      const lw = w * ratio;
+      layoutBinaryTreemap(left, x, y, lw, h, out);
+      layoutBinaryTreemap(right, x + lw, y, w - lw, h, out);
+    } else {
+      const lh = h * ratio;
+      layoutBinaryTreemap(left, x, y, w, lh, out);
+      layoutBinaryTreemap(right, x, y + lh, w, h - lh, out);
+    }
+  }
+
+  function renderTreemap() {
+    const stage = document.getElementById('treemapStage');
+    const crumbs = document.getElementById('treemapCrumbs');
+    stage.innerHTML = '';
+    crumbs.innerHTML = '';
+
+    let root = nodeById.get(state.treemapRootId) || DATA.tree;
+    if (root.type !== 'directory') {
+      root = parentById.get(root.id) || DATA.tree;
+      state.treemapRootId = root.id;
+    }
+
+    // Build breadcrumb chain
+    const chain = [];
+    let curr = root;
+    while (curr) {
+      chain.unshift(curr);
+      curr = parentById.get(curr.id);
+    }
+
+    chain.forEach((node, idx) => {
+      if (idx > 0) crumbs.appendChild(el('span', { className: 'crumb-sep' }, '/'));
+      crumbs.appendChild(el('button', {
+        className: 'crumb-btn',
+        type: 'button',
+        onClick: () => {
+          state.treemapRootId = node.id;
+          state.selectedId = node.id;
+          renderAll();
+        },
+      }, node.name));
+    });
+
+    const filteredChildren = (root.children || [])
+      .filter((c) => matchesFilter(c))
+      .map((c) => ({ node: c, value: nodeMetric(c) }))
+      .filter((it) => it.value > 0)
+      .sort((a, b) => b.value - a.value);
+
+    if (filteredChildren.length === 0) {
+      stage.appendChild(el('div', {
+        style: { padding: '24px', color: 'var(--v-muted)', textAlign: 'center' },
+      }, 'No items with non-zero ' + state.treemapMetric + ' in this directory. Try switching metric to Disk Size or Files.'));
+      document.getElementById('statusLine').textContent = '0 treemap items in ' + root.path;
+      return;
+    }
+
+    const rectW = stage.clientWidth || 680;
+    const rectH = stage.clientHeight || 360;
+    const rects = [];
+    layoutBinaryTreemap(filteredChildren, 4, 4, rectW - 8, rectH - 8, rects);
+
+    rects.forEach(({ item, x, y, w, h }) => {
+      const node = item.node;
+      const isDir = node.type === 'directory';
+      const color = CAT_COLORS[node.category] || CAT_COLORS.other;
+
+      const metricLabel = state.treemapMetric === 'size'
+        ? formatBytes(node.size)
+        : state.treemapMetric === 'fileCount'
+          ? (isDir ? node.fileCount + ' files' : '1 file')
+          : formatNum(node.codeLines) + ' LOC';
+
+      const tile = el('div', {
+        className: 'tm-tile' + (node.id === state.selectedId ? ' selected' : ''),
+        title: node.path + ' — ' + metricLabel,
+        style: {
+          left: x.toFixed(1) + 'px',
+          top: y.toFixed(1) + 'px',
+          width: Math.max(w - 2, 2).toFixed(1) + 'px',
+          height: Math.max(h - 2, 2).toFixed(1) + 'px',
+          background: color,
+          opacity: isDir ? '0.92' : '0.78',
+        },
+        onClick: () => {
+          state.selectedId = node.id;
+          if (isDir && node.children && node.children.length > 0) {
+            state.treemapRootId = node.id;
+          }
+          renderAll();
+        },
+      });
+
+      if (w >= 46 && h >= 24) {
+        tile.appendChild(el('div', { className: 'tm-title' }, isDir ? node.name + '/' : node.name));
+      }
+      if (w >= 54 && h >= 42) {
+        tile.appendChild(el('div', { className: 'tm-sub' }, metricLabel));
+      }
+
+      stage.appendChild(tile);
+    });
+
+    document.getElementById('statusLine').textContent =
+      'Treemap of ' + root.path + ' (' + filteredChildren.length + ' items by ' + state.treemapMetric + ')';
+  }
+
+  // View 3: Explorer & Architecture Overview
+  function renderArch() {
+    const expBox = document.getElementById('explorerBox');
+    const cardsBox = document.getElementById('archCards');
+    expBox.innerHTML = '';
+    cardsBox.innerHTML = '';
+
+    const hasSearch = state.search.trim().length > 0;
+    let shown = 0;
+
+    function addRows(node, depth) {
+      if (!matchesFilter(node)) return;
+      shown += 1;
+      const isDir = node.type === 'directory';
+      const isOpen = isDir && (hasSearch || state.category !== 'all' || state.expanded.has(node.id));
+
+      const row = el('div', {
+        className: 'exp-row' + (isDir ? ' exp-dir' : '') + (node.id === state.selectedId ? ' selected' : ''),
+        style: { paddingLeft: (depth * 14 + 6) + 'px' },
+        onClick: () => {
+          if (isDir && node.id !== '.') {
+            if (state.expanded.has(node.id)) state.expanded.delete(node.id);
+            else state.expanded.add(node.id);
+          }
+          state.selectedId = node.id;
+          renderAll();
+        },
+      });
+
+      row.appendChild(el('span', {
+        className: 'dot',
+        style: { background: CAT_COLORS[node.category] || CAT_COLORS.other },
+      }));
+
+      const prefix = isDir ? (isOpen ? '▾ ' : '▸ ') : '';
+      row.appendChild(el('span', { className: 'exp-name' }, prefix + node.name + (isDir ? '/' : '')));
+
+      const badgeText = isDir
+        ? node.fileCount + 'f · ' + node.codeLines + 'L'
+        : (node.codeLines > 0 ? node.codeLines + 'L' : formatBytes(node.size));
+      row.appendChild(el('span', { className: 'exp-badge' }, badgeText));
+      expBox.appendChild(row);
+
+      if (isDir && isOpen && node.children) {
+        node.children.forEach((child) => addRows(child, depth + 1));
+      }
+    }
+
+    addRows(DATA.tree, 0);
+
+    // Architecture Card 1: Frontend Navigation Screens
+    if (DATA.summary.screens.length > 0) {
+      const card = el('div', { className: 'mini-card' });
+      card.appendChild(el('div', { className: 'mini-title' }, 'Frontend Screens (' + DATA.summary.screens.length + ')'));
+      DATA.summary.screens.forEach((scr) => {
+        const row = el('div', {
+          className: 'route-row',
+          onClick: () => selectNode(scr.file, true),
+        });
+        row.appendChild(el('span', { className: 'mono' }, scr.name));
+        row.appendChild(el('span', { className: 'exp-badge' }, scr.component));
+        card.appendChild(row);
+      });
+      cardsBox.appendChild(card);
+    }
+
+    // Architecture Card 2: Backend API Routes
+    if (DATA.summary.routes.length > 0) {
+      const card = el('div', { className: 'mini-card' });
+      card.appendChild(el('div', { className: 'mini-title' }, 'Backend API Routes (' + DATA.summary.routes.length + ')'));
+      DATA.summary.routes.forEach((r) => {
+        const row = el('div', {
+          className: 'route-row',
+          onClick: () => selectNode(r.file, true),
+        });
+        const left = el('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } });
+        left.appendChild(el('span', { className: 'method-tag' }, r.method));
+        left.appendChild(el('span', { className: 'mono' }, r.path));
+        row.appendChild(left);
+        row.appendChild(el('span', { className: 'exp-badge' }, r.file));
+        card.appendChild(row);
+      });
+      cardsBox.appendChild(card);
+    }
+
+    // Architecture Card 3: Most Depended-On Modules
+    if (DATA.summary.topHubs.length > 0) {
+      const card = el('div', { className: 'mini-card' });
+      card.appendChild(el('div', { className: 'mini-title' }, 'Top Imported Modules'));
+      const maxCount = Math.max(...DATA.summary.topHubs.map((h) => h.importedByCount), 1);
+      DATA.summary.topHubs.slice(0, 7).forEach((hub) => {
+        const row = el('div', {
+          className: 'hub-row',
+          onClick: () => selectNode(hub.path, true),
+        });
+        row.appendChild(el('span', { className: 'exp-name' }, hub.path));
+        const barWrap = el('div', { className: 'hub-bar-wrap' });
+        barWrap.appendChild(el('div', {
+          className: 'hub-bar',
+          style: {
+            width: ((hub.importedByCount / maxCount) * 100).toFixed(0) + '%',
+            background: CAT_COLORS[hub.category] || CAT_COLORS.other,
+          },
+        }));
+        row.appendChild(barWrap);
+        row.appendChild(el('span', { className: 'exp-badge' }, '←' + hub.importedByCount));
+        card.appendChild(row);
+      });
+      cardsBox.appendChild(card);
+    }
+
+    // Architecture Card 4: Unresolved Imports (if any)
+    if (DATA.summary.unresolvedImports.length > 0) {
+      const card = el('div', { className: 'mini-card' });
+      card.appendChild(el('div', { className: 'mini-title' }, 'Unresolved Local Imports'));
+      DATA.summary.unresolvedImports.forEach((u) => {
+        const row = el('div', {
+          className: 'route-row',
+          onClick: () => selectNode(u.file, true),
+        });
+        row.appendChild(el('span', { className: 'exp-name' }, u.file));
+        row.appendChild(el('span', { className: 'chip warn' }, u.specifier));
+        card.appendChild(row);
+      });
+      cardsBox.appendChild(card);
+    }
+
+    document.getElementById('statusLine').textContent =
+      'Explorer showing ' + shown + ' entries';
+  }
+
+  // Bottom Detail Inspector
+  function renderInspector() {
+    const box = document.getElementById('inspector');
+    box.innerHTML = '';
+
+    const node = nodeById.get(state.selectedId) || DATA.tree;
+    const isDir = node.type === 'directory';
+
+    const head = el('div', { className: 'inspector-head' });
+    const titleWrap = el('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } });
+    titleWrap.appendChild(el('span', {
+      className: 'dot',
+      style: { width: '10px', height: '10px', background: CAT_COLORS[node.category] || CAT_COLORS.other },
+    }));
+    titleWrap.appendChild(el('span', { className: 'inspector-path' }, node.path + (isDir ? '/' : '')));
+    head.appendChild(titleWrap);
+
+    const stats = el('div', { className: 'inspector-stats' });
+    stats.appendChild(el('span', { className: 'stat-pill' }, CAT_LABELS[node.category] || node.category));
+    if (isDir) {
+      stats.appendChild(el('span', { className: 'stat-pill' }, node.fileCount + ' files'));
+      stats.appendChild(el('span', { className: 'stat-pill' }, node.dirCount + ' subdirs'));
+    }
+    if (node.codeLines > 0) {
+      stats.appendChild(el('span', { className: 'stat-pill' }, formatNum(node.codeLines) + ' LOC'));
+    }
+    stats.appendChild(el('span', { className: 'stat-pill' }, formatBytes(node.size)));
+    head.appendChild(stats);
+    box.appendChild(head);
+
+    if (isDir) {
+      const childCols = el('div', { className: 'dep-group' });
+      childCols.appendChild(el('div', { className: 'dep-label' }, 'Direct Children (' + (node.children || []).length + ')'));
+      const chips = el('div', { className: 'chip-list' });
+      (node.children || []).slice(0, 24).forEach((child) => {
+        const chip = el('button', {
+          className: 'chip clickable',
+          type: 'button',
+          onClick: () => selectNode(child.id, true),
+        });
+        chip.appendChild(el('span', {
+          className: 'dot',
+          style: { width: '6px', height: '6px', background: CAT_COLORS[child.category] || CAT_COLORS.other },
+        }));
+        chip.appendChild(document.createTextNode(child.name + (child.type === 'directory' ? '/' : '')));
+        chips.appendChild(chip);
+      });
+      if ((node.children || []).length > 24) {
+        chips.appendChild(el('span', { className: 'empty-note' }, '+' + (node.children.length - 24) + ' more'));
+      }
+      childCols.appendChild(chips);
+      box.appendChild(childCols);
+      return;
+    }
+
+    // File Details: Imports & Imported By
+    const cols = el('div', { className: 'dep-columns' });
+
+    const outCol = el('div', { className: 'dep-group' });
+    outCol.appendChild(el('div', { className: 'dep-label' }, 'Imports → (' + (node.imports || []).length + ' internal)'));
+    const outChips = el('div', { className: 'chip-list' });
+    if (node.imports && node.imports.length > 0) {
+      node.imports.forEach((targetId) => {
+        outChips.appendChild(el('button', {
+          className: 'chip clickable',
+          type: 'button',
+          onClick: () => selectNode(targetId, true),
+        }, targetId));
+      });
+    } else {
+      outChips.appendChild(el('span', { className: 'empty-note' }, 'No internal imports'));
+    }
+    (node.unresolvedImports || []).forEach((spec) => {
+      outChips.appendChild(el('span', { className: 'chip warn', title: 'Unresolved local import' }, '! ' + spec));
+    });
+    outCol.appendChild(outChips);
+
+    const inCol = el('div', { className: 'dep-group' });
+    inCol.appendChild(el('div', { className: 'dep-label' }, 'Imported By ← (' + (node.importedBy || []).length + ')'));
+    const inChips = el('div', { className: 'chip-list' });
+    if (node.importedBy && node.importedBy.length > 0) {
+      node.importedBy.forEach((srcId) => {
+        inChips.appendChild(el('button', {
+          className: 'chip clickable',
+          type: 'button',
+          onClick: () => selectNode(srcId, true),
+        }, srcId));
+      });
+    } else {
+      inChips.appendChild(el('span', { className: 'empty-note' }, 'Not imported by other project files'));
+    }
+    inCol.appendChild(inChips);
+
+    cols.appendChild(outCol);
+    cols.appendChild(inCol);
+    box.appendChild(cols);
+
+    // Exports & External packages row
+    if ((node.exports && node.exports.length > 0) || (node.externalImports && node.externalImports.length > 0)) {
+      const metaCols = el('div', { className: 'dep-columns' });
+
+      const expCol = el('div', { className: 'dep-group' });
+      expCol.appendChild(el('div', { className: 'dep-label' }, 'Exports (' + (node.exports || []).length + ')'));
+      const expChips = el('div', { className: 'chip-list' });
+      if (node.exports && node.exports.length > 0) {
+        node.exports.forEach((eName) => expChips.appendChild(el('span', { className: 'chip' }, eName)));
+      } else {
+        expChips.appendChild(el('span', { className: 'empty-note' }, 'None detected'));
+      }
+      expCol.appendChild(expChips);
+
+      const extCol = el('div', { className: 'dep-group' });
+      extCol.appendChild(el('div', { className: 'dep-label' }, 'External Packages (' + (node.externalImports || []).length + ')'));
+      const extChips = el('div', { className: 'chip-list' });
+      if (node.externalImports && node.externalImports.length > 0) {
+        node.externalImports.forEach((pkg) => extChips.appendChild(el('span', { className: 'chip' }, pkg)));
+      } else {
+        extChips.appendChild(el('span', { className: 'empty-note' }, 'None'));
+      }
+      extCol.appendChild(extChips);
+
+      metaCols.appendChild(expCol);
+      metaCols.appendChild(extCol);
+      box.appendChild(metaCols);
+    }
+  }
+
+  function renderAll() {
+    renderFilters();
+
+    document.getElementById('viewTree').classList.toggle('hidden', state.view !== 'tree');
+    document.getElementById('viewTreemap').classList.toggle('hidden', state.view !== 'treemap');
+    document.getElementById('viewArch').classList.toggle('hidden', state.view !== 'arch');
+
+    document.getElementById('treeActions').classList.toggle('hidden', state.view !== 'tree');
+    document.getElementById('treemapActions').classList.toggle('hidden', state.view !== 'treemap');
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      const active = btn.getAttribute('data-view') === state.view;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+
+    document.querySelectorAll('[data-metric]').forEach((btn) => {
+      const active = btn.getAttribute('data-metric') === state.treemapMetric;
+      btn.style.borderColor = active ? 'var(--v-primary)' : '';
+    });
+
+    document.getElementById('btnZoomReset').textContent = Math.round(state.zoom * 100) + '%';
+
+    if (state.view === 'tree') renderTree();
+    else if (state.view === 'treemap') renderTreemap();
+    else renderArch();
+
+    renderInspector();
+  }
+
+  // Event wiring
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.view = btn.getAttribute('data-view');
+      renderAll();
+    });
+  });
+
+  document.getElementById('searchInput').addEventListener('input', (e) => {
+    state.search = e.target.value;
+    renderAll();
+  });
+
+  document.getElementById('btnExpandAll').addEventListener('click', () => {
+    nodeById.forEach((n) => {
+      if (n.type === 'directory') state.expanded.add(n.id);
+    });
+    renderAll();
+  });
+
+  document.getElementById('btnCollapseDirs').addEventListener('click', () => {
+    state.expanded = defaultExpandedSet();
+    state.zoom = 1;
+    renderAll();
+  });
+
+  document.getElementById('btnZoomIn').addEventListener('click', () => {
+    state.zoom = Math.min(2, Math.round((state.zoom + 0.15) * 100) / 100);
+    renderAll();
+  });
+
+  document.getElementById('btnZoomOut').addEventListener('click', () => {
+    state.zoom = Math.max(0.55, Math.round((state.zoom - 0.15) * 100) / 100);
+    renderAll();
+  });
+
+  document.getElementById('btnZoomReset').addEventListener('click', () => {
+    state.zoom = 1;
+    renderAll();
+  });
+
+  document.querySelectorAll('[data-metric]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.treemapMetric = btn.getAttribute('data-metric');
+      renderAll();
+    });
+  });
+
+  window.addEventListener('resize', () => {
+    if (state.view === 'treemap') renderTreemap();
+  });
+
+  renderKpis();
+  renderAll();
+})();
+</script>
+</body>
+</html>
