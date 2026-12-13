@@ -15,8 +15,11 @@
     "prettier": "^2.0.5"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "fe": "cd frontend && expo start"
+    "test": "node --test tools/project-hierarchy/analyze.test.js",
+    "fe": "cd frontend && expo start",
+    "visualize": "node tools/project-hierarchy/generate.js",
+    "visualize:tree": "node tools/project-hierarchy/generate.js --ascii",
+    "visualize:serve": "node tools/project-hierarchy/generate.js --serve"
   },
   "repository": {
     "type": "git",
